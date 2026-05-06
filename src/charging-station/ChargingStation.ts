@@ -2243,8 +2243,14 @@ export class ChargingStation extends EventEmitter {
     this.emitChargingStationEvent(ChargingStationEvents.disconnected)
     this.emitChargingStationEvent(ChargingStationEvents.updated)
     switch (code) {
-      // Normal close
       case WebSocketCloseEventStatusCode.CLOSE_NO_STATUS:
+        logger.info(
+          `${this.logPrefix()} ${moduleName}.onClose: WebSocket closed with status '${getWebSocketCloseEventStatusString(
+            code
+          )}' and reason '${reason.toString()}'`
+        )
+        this.wsConnectionRetryCount = 0
+        break
       case WebSocketCloseEventStatusCode.CLOSE_NORMAL:
         logger.info(
           `${this.logPrefix()} ${moduleName}.onClose: WebSocket normally closed with status '${getWebSocketCloseEventStatusString(
@@ -2252,6 +2258,18 @@ export class ChargingStation extends EventEmitter {
           )}' and reason '${reason.toString()}'`
         )
         this.wsConnectionRetryCount = 0
+        this.started &&
+          this.reconnect()
+            .then(() => {
+              this.emitChargingStationEvent(ChargingStationEvents.updated)
+              return undefined
+            })
+            .catch((error: unknown) =>
+              logger.error(
+                `${this.logPrefix()} ${moduleName}.onClose: Error while reconnecting:`,
+                error
+              )
+            )
         break
       // Abnormal close
       default:
